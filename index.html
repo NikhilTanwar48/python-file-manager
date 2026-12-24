@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python File Manager</title>
+<meta name="description" content="A command line file manager in Python: create, read, update and delete files.">
+<style>
+:root{--bg:#eef1f6;--ink:#17213b;--muted:#4d5875;--card:#fff;--blue:#2b50d8;--term:#17213b;--text:#e8edfb;--yellow:#ffd257}
+@media(prefers-color-scheme:dark){:root{--bg:#10172b;--ink:#e8edfb;--muted:#a9b3d0;--card:#1a2340;--blue:#8ea6ff;--term:#070c1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:48px 20px}
+h1{font-size:clamp(2.2rem,7vw,4rem);line-height:1.05;margin:0 0 12px;letter-spacing:-.03em}
+h2{margin:56px 0 12px}
+p{max-width:65ch;color:var(--muted)}
+.demo{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:28px}
+.term,aside{border-radius:12px;padding:16px}
+.term{background:var(--term);color:var(--text);font:14px/1.6 ui-monospace,Consolas,monospace;min-width:0}
+#out{height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+form{display:flex;gap:8px;border-top:1px solid #ffffff33;padding-top:10px;color:var(--yellow)}
+input{flex:1;min-width:0;background:none;border:0;color:var(--text);font:inherit}
+input:focus{outline:2px solid var(--yellow)}
+aside{background:var(--card)}
+aside li{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;background:var(--card)}
+td{padding:10px 14px;border-bottom:1px solid var(--bg);vertical-align:top}
+a{color:var(--blue)}
+@media(max-width:700px){.demo{grid-template-columns:1fr}}
+button{font:inherit;padding:10px 20px;border:0;border-radius:8px;background:#2b50d8;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>Python File Manager</h1>
+<p>A command line program that creates, reads, updates and deletes files. Try it below: type your answer in the window and press Enter.</p>
+
+<div class="demo">
+<div class="term">
+<div id="out" role="log" aria-live="polite">Loading Python...</div>
+<form id="f"><span>&gt;</span><input id="in" aria-label="Terminal input" autocomplete="off" disabled></form>
+</div>
+<aside><strong>Files created</strong><ul id="files"></ul><p>Files stay in your browser and clear when you reload.</p></aside>
+</div>
+
+<h2>What it does</h2>
+<table>
+<tr><td><b>Create</b></td><td>Makes a new file and writes your text, without replacing an existing one.</td></tr>
+<tr><td><b>Read</b></td><td>Prints the contents of a file.</td></tr>
+<tr><td><b>Update</b></td><td>Renames, appends to or overwrites a file.</td></tr>
+<tr><td><b>Delete</b></td><td>Removes a file.</td></tr>
+</table>
+
+<h2>The code</h2>
+<pre class="term" id="src" style="overflow:auto;max-height:420px"></pre>
+
+<h2>Built with</h2>
+<p>Python's <code>pathlib</code> and <code>os</code> modules, <code>with</code> blocks for safe file handling, and <code>try</code>/<code>except</code> for errors.</p>
+
+<h2>Run it yourself</h2>
+<p>Download the code, then run <code>python main.py</code> in its folder.</p>
+</main>
+<script type="text/python" id="runner">
+import io, os, builtins, contextlib, traceback
+os.makedirs('/work', exist_ok=True); os.chdir('/work')
+saved = {}
+class Wait(BaseException): pass   # not caught by "except Exception"
+
+def step(code, answers):
+    global saved
+    for n in os.listdir('.'): os.remove(n)
+    for n, d in saved.items():
+        with open(n, 'wb') as f: f.write(d)
+    buf, left = io.StringIO(), iter(answers)
+    def fake_input(q=''):
+        print(q, end=' ')
+        try: a = next(left)
+        except StopIteration: raise Wait
+        print(a); return a
+    builtins.input = fake_input
+    done = True
+    with contextlib.redirect_stdout(buf):
+        try: exec(code, {'__name__': '__main__'})
+        except Wait: done = False
+        except BaseException: print(traceback.format_exc())
+    if done:
+        saved = {}
+        for n in os.listdir('.'):
+            if os.path.isfile(n):
+                with open(n, 'rb') as f: saved[n] = f.read()
+    return [buf.getvalue(), done, sorted(saved)]
+</script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const $=id=>document.getElementById(id),out=$('out'),inp=$('in');
+let step,code,answers=[],history='';
+function run(){
+  const r=step(code,answers), p=r.toJs(); r.destroy();
+  const [text,done,names]=p;
+  out.textContent=history+text;
+  $('files').replaceChildren(...names.map(n=>Object.assign(document.createElement('li'),{textContent:n})));
+  if(done){history+=text+'\n--- run again ---\n';answers=[];run();return}
+  out.scrollTop=out.scrollHeight;
+}
+$('f').onsubmit=e=>{e.preventDefault();answers.push(inp.value);inp.value='';run()};
+(async()=>{
+  try{
+    const res=await fetch('main.py');
+    if(!res.ok)throw new Error('main.py was not found next to index.html');
+    code=await res.text(); $('src').textContent=code;
+    const py=await loadPyodide();
+    py.runPython($('runner').textContent);
+    step=py.globals.get('step');
+    inp.disabled=false; run(); inp.focus({preventScroll:true});
+  }catch(e){out.textContent=String(e.message||e)}
+})();
+</script>
+</body>
+</html>
