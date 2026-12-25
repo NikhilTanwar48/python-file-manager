@@ -1,2 +1,2 @@
-# Python File Manager
-A command line tool to create, read, update and delete files. Web demo page built with AI help.
+# FileVault Studio — Python CRUD File Manager
+A file management workspace built with Python (`pathlib` & `os`) and Streamlit, alongside the original CLI script (`main.py`).
